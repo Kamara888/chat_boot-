@@ -34,6 +34,7 @@ export default function ChatPage() {
   const lastReplyRef = useRef('');
   const echoLockRef = useRef(false);
   const echoTimerRef = useRef<any>(null);
+  const conversationIdRef = useRef<string>('');
 
   const { data: session, status: sessionStatus } = useSession();
 
@@ -105,6 +106,7 @@ export default function ChatPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             messages: history.map(m => ({ role: m.role, content: m.content })),
+            conversationId: conversationIdRef.current,
           }),
         });
 
@@ -225,6 +227,7 @@ export default function ChatPage() {
     if (startedRef.current) return;
     if (sessionStatus === 'loading') return;
     startedRef.current = true;
+    conversationIdRef.current = crypto.randomUUID();
 
     if (typeof window === 'undefined') return;
     const key = `mc_onboarded_${session?.user?.email || 'guest'}`;
@@ -254,6 +257,13 @@ export default function ChatPage() {
     const day = new Date().getDay();
     const key = day === 0 ? '6' : String(day - 1);
     setMoods(prev => ({ ...prev, [key]: rating }));
+    if (session?.user?.id) {
+      fetch('/api/mood', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating, emotions: [], source: 'manual' }),
+      }).catch(() => {});
+    }
   };
 
   return (

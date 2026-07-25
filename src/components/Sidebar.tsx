@@ -15,6 +15,7 @@ export default function Sidebar({ onToggleDashboard }: SidebarProps) {
   const user = session?.user;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [showLogout, setShowLogout] = useState(false);
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -79,18 +80,51 @@ export default function Sidebar({ onToggleDashboard }: SidebarProps) {
 
       <div className="sidebar-footer">
         {user ? (
-          <div className="user-card">
-            <div className="user-avatar">
-              {user.name?.charAt(0) || 'U'}
-            </div>
-            <div className="user-info">
-              <div className="user-name">{user.name || 'User'}</div>
-              <div className="user-status">
-                <span className="status-dot online" />
-                Online
+          <>
+            <div
+              className="user-card"
+              onClick={() => setShowLogout(v => !v)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setShowLogout(v => !v); }}
+              style={{ cursor: 'pointer' }}
+            >
+              <div className="user-avatar">
+                {user.name?.charAt(0) || 'U'}
               </div>
+              <div className="user-info">
+                <div className="user-name">{user.name || 'User'}</div>
+                <div className="user-status">
+                  <span className="status-dot online" />
+                  Online
+                </div>
+              </div>
+              <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text3)', transition: 'transform 0.2s ease', transform: showLogout ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                ▾
+              </span>
             </div>
-          </div>
+            <div style={{
+              maxHeight: showLogout ? 60 : 0,
+              opacity: showLogout ? 1 : 0,
+              overflow: 'hidden',
+              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+            }}>
+              <button
+                onClick={() => signOut({ callbackUrl: '/login' })}
+                style={{
+                  width: '100%', marginTop: 6, padding: '8px 14px', borderRadius: 'var(--radius-sm)',
+                  border: 'none', background: 'rgba(255,107,107,0.1)', color: 'var(--danger)',
+                  fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 500,
+                  transition: 'var(--transition)',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,107,107,0.2)'; }}
+                onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,107,107,0.1)'; }}
+                onKeyDown={e => { if (e.key === 'Escape') setShowLogout(false); }}
+              >
+                Sign Out
+              </button>
+            </div>
+          </>
         ) : (
           <div className="user-card">
             <div className="user-avatar">G</div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import Sidebar from '@/components/Sidebar';
 import MoodCheckIn from '@/components/MoodCheckIn';
 import MoodChart from '@/components/MoodChart';
@@ -32,6 +33,7 @@ function getTodayIndex(): number {
 }
 
 export default function MoodPage() {
+  const { data: session } = useSession();
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [selectedMood, setSelectedMood] = useState<number | undefined>();
   const [emotions, setEmotions] = useState<string[]>([]);
@@ -53,6 +55,14 @@ export default function MoodPage() {
   const save = (next: Record<string, Entry>) => {
     setEntries(next);
     if (typeof window !== 'undefined') localStorage.setItem('mc_mood_entries', JSON.stringify(next));
+    const entry = next[String(today)];
+    if (entry?.rating && session?.user?.id) {
+      fetch('/api/mood', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: entry.rating, emotions: entry.emotions, note: entry.note, source: 'manual' }),
+      }).catch(() => {});
+    }
   };
 
   const handleMoodSelect = (rating: number) => {

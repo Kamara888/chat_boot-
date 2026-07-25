@@ -19,6 +19,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!user || !user.password) return null;
         const isValid = await compare(credentials.password as string, user.password);
         if (!isValid) return null;
+        await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+        await prisma.account.upsert({
+          where: { provider_providerAccountId: { provider: 'credentials', providerAccountId: user.id } },
+          update: {},
+          create: { userId: user.id, type: 'credentials', provider: 'credentials', providerAccountId: user.id },
+        });
         return { id: user.id, name: user.name, email: user.email, image: user.image };
       },
     }),
