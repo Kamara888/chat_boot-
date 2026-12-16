@@ -3,9 +3,27 @@ import Credentials from 'next-auth/providers/credentials';
 import { compare } from 'bcryptjs';
 import { prisma } from './prisma';
 
+// Auth.js requires a secret even for anonymous session reads. If a deployment is
+// missing NEXTAUTH_SECRET/AUTH_SECRET, use a temporary per-process secret so the
+// app does not show the "server configuration" error page. Set the env var for
+// stable sessions in production.
+const configuredSecret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+
+function createFallbackSecret(): string {
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const fallbackSecret = createFallbackSecret();
+
+if (!configuredSecret && process.env.NODE_ENV === 'production') {
+  console.warn('AUTH_SECRET/NEXTAUTH_SECRET is not set. Using a temporary in-memory secret; sessions may reset on redeploy/restart.');
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
-  secret: process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET,
+  secret: configuredSecret || fallbackSecret,
   providers: [
     Credentials({
       name: 'credentials',
