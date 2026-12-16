@@ -176,12 +176,13 @@ export default function ChatPage() {
 
   const beginListeningAfterSpeak = useCallback(() => {
     if (!voiceActiveRef.current) return;
+    // brief lock to avoid picking up tail-end of TTS audio
     echoLockRef.current = true;
     recognition.start();
     if (echoTimerRef.current) clearTimeout(echoTimerRef.current);
     echoTimerRef.current = setTimeout(() => {
       echoLockRef.current = false;
-    }, 1500);
+    }, 900);
   }, [recognition]);
 
   const sendMessage = useCallback(
@@ -193,6 +194,10 @@ export default function ChatPage() {
 
   const toggleVoice = useCallback(() => {
     const next = !voiceMode;
+    if (next && !recognition.isSupported) {
+      pushAssistant("Real-time voice conversation needs a browser with speech recognition support (like Chrome or Edge). You can still type your message below.");
+      return;
+    }
     setVoiceMode(next);
     voiceActiveRef.current = next;
     if (next) {
@@ -209,8 +214,13 @@ export default function ChatPage() {
     } else {
       recognition.stop();
       tts.stop();
+      if (echoTimerRef.current) {
+        clearTimeout(echoTimerRef.current);
+        echoTimerRef.current = null;
+      }
+      echoLockRef.current = false;
     }
-  }, [voiceMode, tts, recognition, messages, beginListeningAfterSpeak]);
+  }, [voiceMode, tts, recognition, messages, beginListeningAfterSpeak, pushAssistant]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -271,8 +281,6 @@ export default function ChatPage() {
       <Sidebar onToggleDashboard={() => setShowDashboard(v => !v)} />
       <div className={`main ${voiceMode ? 'voice-active' : ''}`}>
         <Header
-          voiceMode={voiceMode}
-          onToggleVoice={toggleVoice}
           onNotifications={() => {}}
           statusNote={aiDegraded ? 'Offline mode — limited responses' : undefined}
         />
@@ -318,7 +326,7 @@ export default function ChatPage() {
             ) : (
               <>
                 <QuickReplies onSelect={sendMessage} />
-                <ChatInput onSend={sendMessage} disabled={isLoading} />
+                <ChatInput onSend={sendMessage} disabled={isLoading} onToggleVoice={toggleVoice} />
               </>
             )}
           </div>

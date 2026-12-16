@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 
 const AI_BASE_URL = process.env.AI_BASE_URL || 'https://integrate.api.nvidia.com/v1';
 const AI_API_KEY = process.env.AI_API_KEY || process.env.NVIDIA_API_KEY || '';
-const AI_MODEL = process.env.AI_MODEL || 'z-ai/glm-5.2';
+const AI_MODEL = process.env.AI_MODEL || 'qwen/qwen4-35b-a3b';
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/v1/chat/completions';
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'llama3';
 
@@ -47,7 +47,8 @@ async function callPrimary(messages: Msg[]): Promise<string | null> {
         temperature: 0.7,
         max_tokens: 512,
       });
-      return response.choices[0]?.message?.content || null;
+      const content = response.choices[0]?.message?.content?.trim();
+      return content ? content : null;
     } catch (error: any) {
       const status = error?.status || error?.response?.status;
       if (status === 429 && attempt === 0) {

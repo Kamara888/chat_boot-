@@ -15,7 +15,15 @@ export function useSpeechRecognition(onFinal?: (text: string) => void) {
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
   const start = useCallback(() => {
-    if (!isSupported || recognitionRef.current) return;
+    if (!isSupported) return;
+    keepListeningRef.current = true;
+
+    // If an instance exists, just ensure it keeps running.
+    if (recognitionRef.current) {
+      try { recognitionRef.current.start(); } catch { /* already started */ }
+      return;
+    }
+
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const recognition = new SR();
     recognition.continuous = true;
@@ -37,24 +45,25 @@ export function useSpeechRecognition(onFinal?: (text: string) => void) {
         onFinalRef.current?.(finalText.trim());
       }
     };
-    recognition.onerror = () => setIsListening(false);
+    recognition.onerror = (event: any) => {
+      // 'aborted'/'no-speech' can happen during normal restarts; don't kill voice mode.
+      if (event?.error === 'aborted' || event?.error === 'no-speech') return;
+      setIsListening(false);
+    };
     recognition.onend = () => {
       setIsListening(false);
+      recognitionRef.current = null;
       if (keepListeningRef.current) {
-        try {
-          recognition.start();
-          setIsListening(true);
-        } catch {
-          /* noop */
-        }
+        // restart to keep real-time conversation going
+        setTimeout(() => {
+          if (keepListeningRef.current && !recognitionRef.current) start();
+        }, 250);
       }
     };
 
     recognitionRef.current = recognition;
-    keepListeningRef.current = true;
     try {
       recognition.start();
-      setIsListening(true);
     } catch {
       /* noop */
     }
