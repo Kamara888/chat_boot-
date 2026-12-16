@@ -32,6 +32,22 @@ export default function LoginPage() {
     }
   };
 
+  const handleDemoSignIn = async () => {
+    setError('');
+    setLoading(true);
+    const result = await signIn('credentials', {
+      email: 'demo@mindfulchat.app',
+      password: 'demo1234',
+      redirect: false,
+    });
+    setLoading(false);
+    if (result?.error) {
+      setError('Demo sign-in is unavailable right now');
+    } else {
+      router.push('/chat');
+    }
+  };
+
   return (
     <div className="auth-page">
       <div className="auth-card">
@@ -72,6 +88,10 @@ export default function LoginPage() {
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <button type="button" className="auth-submit" onClick={handleDemoSignIn} disabled={loading} style={{ marginTop: 10, background: 'var(--surface2)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
+          {loading ? 'Signing in...' : 'Sign in with Demo Account'}
+        </button>
 
         <div className="auth-divider">or</div>
 

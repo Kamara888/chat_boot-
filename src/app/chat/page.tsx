@@ -125,7 +125,8 @@ export default function ChatPage() {
         lastReplyRef.current = assistantMsg.content;
 
         if (data.isCrisis) setIsCrisis(true);
-        if (data.degraded) setAiDegraded(true);
+        // Recover automatically when the live AI comes back.
+        setAiDegraded(data.degraded === true);
 
         if (speak && voiceActiveRef.current) {
           await tts.speak(assistantMsg.content);

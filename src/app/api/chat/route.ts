@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { getSarahResponse } from '@/lib/nvidia';
 import { detectCrisis } from '@/lib/crisis-detection';
 
+// Vercel's default function duration can cut off a slow model call and show
+// "Offline mode" even when the API key is valid.
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   try {
     const { messages, conversationId } = await req.json();

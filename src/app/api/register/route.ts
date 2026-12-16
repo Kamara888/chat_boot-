@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { hash } from 'bcryptjs';
-import { prisma } from '@/lib/prisma';
 
 export async function POST(req: Request) {
   try {
@@ -14,6 +13,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
     }
 
+    const { prisma } = await import('@/lib/prisma');
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       return NextResponse.json({ error: 'Email already in use' }, { status: 409 });
@@ -32,7 +32,14 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, userId: user.id });
   } catch (error: any) {
-    console.error('Register error:', error?.message || error);
-    return NextResponse.json({ error: 'Internal server error', detail: error?.message }, { status: 500 });
+    const detail = error?.message || String(error);
+    console.error('Register error:', detail);
+    if (/prisma|database|DATABASE_URL|environment variable|connect|client/i.test(detail)) {
+      return NextResponse.json(
+        { error: 'Account storage is not configured. Use demo sign-in or continue as guest.' },
+        { status: 503 }
+      );
+    }
+    return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
   }
 }

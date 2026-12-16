@@ -1,8 +1,21 @@
 import OpenAI from 'openai';
 
 const AI_BASE_URL = process.env.AI_BASE_URL || 'https://integrate.api.nvidia.com/v1';
-const AI_API_KEY = process.env.AI_API_KEY || process.env.NVIDIA_API_KEY || '';
-const AI_MODEL = process.env.AI_MODEL || 'qwen/qwen4-35b-a3b';
+// Accept the common names people use in deployment dashboards so a key/model is
+// never silently ignored (which would show "Offline mode" to users).
+const AI_API_KEY =
+  process.env.AI_API_KEY ||
+  process.env.NVIDIA_API_KEY ||
+  process.env.NVDIA_API_KEY ||
+  process.env.NVIDIA_KEY ||
+  '';
+const AI_MODEL =
+  process.env.AI_MODEL ||
+  process.env.AIMODEL ||
+  process.env.NVIDIA_MODEL ||
+  'qwen/qwen4-35b-a3b';
+const DEFAULT_MODEL = 'qwen/qwen4-35b-a3b';
+const MODEL_CANDIDATES = Array.from(new Set([AI_MODEL, DEFAULT_MODEL]));
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/v1/chat/completions';
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'llama3';
 
@@ -39,24 +52,38 @@ type SarahResult = { content: string; sentiment: string; degraded?: boolean };
 async function callPrimary(messages: Msg[]): Promise<string | null> {
   const client = getClient();
   if (!client) return null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const response = await client.chat.completions.create({
-        model: AI_MODEL,
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
-        temperature: 0.7,
-        max_tokens: 512,
-      });
-      const content = response.choices[0]?.message?.content?.trim();
-      return content ? content : null;
-    } catch (error: any) {
-      const status = error?.status || error?.response?.status;
-      if (status === 429 && attempt === 0) {
-        await new Promise(res => setTimeout(res, 1500));
+
+  let lastError: unknown = null;
+  for (const model of MODEL_CANDIDATES) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await client.chat.completions.create({
+          model,
+          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
+          temperature: 0.7,
+          max_tokens: 512,
+        });
+        const content = response.choices[0]?.message?.content?.trim();
+        if (content) return content;
+        // Some reasoning models put everything in reasoning_content and leave
+        // content empty. Try the next model instead of declaring offline.
+        lastError = new Error(`Model ${model} returned empty content`);
         continue;
+      } catch (error: any) {
+        lastError = error;
+        const status = error?.status || error?.response?.status;
+        // Wrong/retired model name is a config issue — try the known working one.
+        if (status === 400 || status === 404 || status === 410) break;
+        if (status === 429 && attempt === 0) {
+          await new Promise(res => setTimeout(res, 1500));
+          continue;
+        }
+        break;
       }
-      throw error;
     }
+  }
+  if (lastError) {
+    console.error('NVIDIA model request failed:', (lastError as any)?.message || lastError);
   }
   return null;
 }
